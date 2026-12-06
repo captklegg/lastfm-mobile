@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Last.fm Dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e8ebf0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="description" content="A simple Last.fm dashboard for your phone.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scrobbles">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{--bg:#e8ebf0;--panel:#fff;--ink:#1b2340;--mute:#667089;--line:#d5d9e2;--acc:#0e7c86;--accsoft:#d6ecee;--nowbg:#1b2340;--nowink:#fff;--nowmute:#aab3cc;--onacc:#fff;--red:#c62828;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--panel:#121212;--ink:#f3f3f3;--mute:#9b9b9b;--line:#2a2a2a;--acc:#ff7a1a;--accsoft:#2a1708;--nowbg:#1c1c1c;--nowink:#f3f3f3;--nowmute:#a9a9a9;--onacc:#111;--red:#ff5a52;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#000;--panel:#121212;--ink:#f3f3f3;--mute:#9b9b9b;--line:#2a2a2a;--acc:#ff7a1a;--accsoft:#2a1708;--nowbg:#1c1c1c;--nowink:#f3f3f3;--nowmute:#a9a9a9;--onacc:#111;--red:#ff5a52;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior-y:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#app{max-width:560px;margin:0 auto;min-height:100vh;min-height:100dvh;padding:0 14px calc(84px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 0 10px;background:var(--bg)}
+header img{width:34px;height:34px;border-radius:8px;flex:none}
+.who{flex:1;min-width:0}
+.who b{display:block;font-size:19px;line-height:1.1;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who small{color:var(--mute);font-size:12px}
+.ib{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:flex;align-items:center;justify-content:center;flex:none}
+.ib svg{width:20px;height:20px}
+.ib.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#banner{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--accsoft);color:var(--ink);font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#banner[hidden]{display:none}
+#banner button{border:1px solid var(--acc);background:transparent;color:var(--acc);border-radius:8px;padding:6px 12px;min-height:36px;font-weight:600}
+section[hidden]{display:none}
+h2{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:20px 2px 8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px}
+/* artwork tile: gradient + initial, image on top when it loads */
+.art{position:relative;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;border-radius:8px;color:#fff;font-weight:700;background:linear-gradient(135deg,hsl(var(--h) 50% 42%),hsl(calc(var(--h) + 50) 55% 28%))}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.art.sm{width:44px;height:44px;font-size:18px}
+.art.md{width:48px;height:48px;font-size:19px}
+.art.lg{width:112px;height:112px;font-size:40px;border-radius:12px}
+.art.rd{border-radius:50%}
+/* now card */
+.now{background:var(--nowbg);color:var(--nowink);border-color:transparent;padding:14px;display:flex;gap:14px;align-items:center}
+.now .tx{min-width:0;flex:1}
+.now .lbl{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--nowmute)}
+.now h1{margin:4px 0 2px;font-size:21px;line-height:1.15;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.now .ar,.now .al{color:var(--nowmute);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now .ar{color:var(--nowink);opacity:.92}
+.chip{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:999px;font-size:13px;background:rgba(255,255,255,.12);color:var(--nowink)}
+.chip[hidden]{display:none}
+.eq{display:inline-flex;gap:2px;align-items:flex-end;height:12px}
+.eq i{width:3px;background:var(--acc);border-radius:1px;animation:eq 1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.25s}.eq i:nth-child(3){animation-delay:.5s}
+@keyframes eq{0%,100%{height:3px}50%{height:12px}}
+@media (prefers-reduced-motion:reduce){.eq i{animation:none;height:8px}.ib.spin svg{animation:none}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.stat{padding:12px 8px;text-align:center}
+.stat b{display:block;font-size:20px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.stat small{color:var(--mute);font-size:12px}
+/* lists */
+.list{list-style:none;margin:0;padding:0}
+.list li a,.list li .row{display:flex;align-items:center;gap:12px;padding:8px 12px;min-height:60px;color:inherit;text-decoration:none}
+.list li+li{border-top:1px solid var(--line)}
+.list .m{min-width:0;flex:1}
+.list .m b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .m small{display:block;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .r{color:var(--mute);font-size:13px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.list .rk{width:24px;text-align:center;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums;flex:none}
+.list .bar{height:3px;border-radius:2px;background:var(--line);margin-top:5px;overflow:hidden}
+.list .bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.day{margin:16px 2px 6px;font-size:13px;color:var(--mute);font-weight:600}
+.empty{padding:22px 16px;text-align:center;color:var(--mute)}
+.more{display:block;width:100%;margin:12px 0 0;min-height:48px;border:1px solid var(--line);background:var(--panel);border-radius:12px;font-weight:600}
+.more[hidden]{display:none}
+/* top controls */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:var(--panel);border:1px solid var(--line);margin-top:4px}
+.seg button{min-height:40px;border:0;border-radius:9px;background:transparent;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--onacc)}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:10px -14px 12px;padding:2px 14px;scroll-snap-type:x proximity;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;scroll-snap-align:start;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);white-space:nowrap}
+.chips button[aria-pressed=true]{border-color:var(--acc);background:var(--accsoft);color:var(--acc);font-weight:700}
+/* tab bar */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
+nav button{border:0;background:transparent;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--mute);font-weight:600}
+nav button svg{width:24px;height:24px}
+nav button[aria-selected=true]{color:var(--acc)}
+/* settings sheet */
+#sheetBack{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+#sheetBack[hidden]{display:none}
+#sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--panel);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+#sheet h3{margin:0 0 4px;font-size:20px}
+#sheet p{margin:6px 0 12px;color:var(--mute);font-size:14px}
+#sheet label{display:block;margin:12px 0 4px;font-size:13px;font-weight:600;color:var(--mute)}
+#sheet input,#sheet select{width:100%;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+#sheet .btns{display:flex;gap:10px;margin-top:16px}
+#sheet .btns button{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;font-weight:600}
+#sheet .btns .pri{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+#sheet a{color:var(--acc)}
+#msg{color:var(--red);font-size:14px;min-height:20px;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <img src="icons/icon-192.png" alt="" width="34" height="34">
+    <div class="who"><b id="who">Last.fm</b><small id="sub">Scrobbles</small></div>
+    <button class="ib" id="refBtn" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></button>
+    <button class="ib" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
+  <div id="banner" hidden role="status"><span id="bannerTx"></span><button id="bannerBtn" hidden>Retry</button></div>
+
+  <main>
+    <section id="p-now" aria-labelledby="t-now">
+      <div class="card now" id="nowCard"><div class="empty" style="width:100%;color:var(--nowmute)">Loading…</div></div>
+      <div class="stats" id="stats"></div>
+      <h2>Latest</h2>
+      <div class="card"><ul class="list" id="latest"></ul></div>
+    </section>
+
+    <section id="p-top" hidden aria-labelledby="t-top">
+      <div class="seg" id="kindSeg" role="group" aria-label="What to rank">
+        <button data-k="artists" aria-pressed="true">Artists</button>
+        <button data-k="albums" aria-pressed="false">Albums</button>
+        <button data-k="tracks" aria-pressed="false">Tracks</button>
+      </div>
+      <div class="chips" id="perChips" role="group" aria-label="Time period"></div>
+      <div class="card"><ul class="list" id="topList"></ul></div>
+    </section>
+
+    <section id="p-recent" hidden aria-labelledby="t-recent">
+      <div id="recentBox"></div>
+      <button class="more" id="moreBtn" hidden>Load more</button>
+    </section>
+  </main>
+</div>
+
+<nav aria-label="Sections"><div class="in" role="tablist">
+  <button role="tab" id="t-now" data-tab="now" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg>Now</button>
+  <button role="tab" id="t-top" data-tab="top" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Top</button>
+  <button role="tab" id="t-recent" data-tab="recent" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Recent</button>
+</div></nav>
+
+<div id="sheetBack" hidden>
+  <form id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" autocomplete="off">
+    <h3 id="shTitle">Settings</h3>
+    <p id="shIntro">Your Last.fm username and API key are saved on this phone only.</p>
+    <label for="inUser">Last.fm username</label>
+    <input id="inUser" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <label for="inKey">Last.fm API key</label>
+    <input id="inKey" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="32-character key" required>
+    <p style="margin:6px 0 0;font-size:13px">Don't have one? Create a free key at <a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">last.fm/api</a>.</p>
+    <label for="inTheme">Theme</label>
+    <select id="inTheme"><option value="system">Match my phone</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    <div id="msg" role="alert"></div>
+    <div class="btns"><button type="button" id="shClose">Close</button><button type="submit" class="pri">Save</button></div>
+    <div class="btns"><button type="button" id="shClear">Clear saved data</button></div>
+  </form>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let USER=LS.get('lfm_user','captklegg'),KEY=LS.get('lfm_key','');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arr=x=>x==null?[]:Array.isArray(x)?x:[x];
+const fmt=n=>Number(n||0).toLocaleString();
+
+/* ---------- theme ---------- */
+function applyTheme(){
+  const t=LS.get('m_theme','system'),r=document.documentElement;
+  if(t==='light'||t==='dark')r.dataset.theme=t;else delete r.dataset.theme;
+  const dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme:dark)').matches);
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>{m.content=dark?'#000000':'#e8ebf0';m.removeAttribute('media')});
+}
+applyTheme();
+matchMedia('(prefers-color-scheme:dark)').addEventListener&&matchMedia('(prefers-color-scheme:dark)').addEventListener('change',applyTheme);
+
+/* ---------- Last.fm ---------- */
+async function api(method,p={}){
+  if(!KEY)throw new Error('no-key');
+  const q=new URLSearchParams({method,api_key:KEY,format:'json',...p});
+  const r=await fetch('https://ws.audioscrobbler.com/2.0/?'+q);
+  let j;try{j=await r.json()}catch(e){throw new Error('Last.fm sent an unreadable answer')}
+  if(j&&j.error)throw new Error(j.message||('Last.fm error '+j.error));
+  if(!r.ok)throw new Error('Last.fm error '+r.status);
+  return j;
+}
+const PH='2a96cbd8b46e442fc41c2b86b821562f';
+function imgUrl(images,want){
+  const order={medium:['medium','large','extralarge'],large:['large','extralarge','medium'],extralarge:['extralarge','large','medium']}[want];
+  const a=arr(images);
+  for(const s of order){const m=a.find(i=>i&&i.size===s&&i['#text']&&!i['#text'].includes(PH));if(m)return m['#text']}
+  return '';
+}
+const hue=s=>{let h=0;for(const c of String(s||''))h=(h*31+c.charCodeAt(0))%360;return h};
+const art=(url,name,cls)=>`<span class="art ${cls}" style="--h:${hue(name)}">${esc((name||'?').trim().charAt(0).toUpperCase()||'?')}${url?`<img src="${esc(url)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}</span>`;
+
+/* saved copy of the latest answers, shown instantly and when offline */
+const cget=k=>{try{return JSON.parse(localStorage.getItem('m_'+USER.toLowerCase()+'_'+k))}catch(e){return null}};
+const cset=(k,v)=>{try{localStorage.setItem('m_'+USER.toLowerCase()+'_'+k,JSON.stringify(v))}catch(e){}};
+
+function banner(msg,retry){
+  const b=$('banner');
+  if(!msg){b.hidden=true;return}
+  $('bannerTx').textContent=msg;$('bannerBtn').hidden=!retry;b.hidden=false;
+}
+function fail(e,box,hadSaved){
+  if(e.message==='no-key'){openSheet(true);return}
+  const off=!navigator.onLine;
+  banner(off?'Offline. Showing saved data.':'Could not reach Last.fm ('+e.message+').',!off);
+  if(!hadSaved&&box)box.innerHTML='<li class="empty">'+(off?'You are offline and nothing is saved yet.':'Nothing to show yet.')+'</li>';
+}
+async function swr(key,fetcher,render,box){
+  const c=cget(key);
+  if(c)render(c,true);
+  try{const v=await fetcher();cset(key,v);render(v,false);banner('');return v}
+  catch(e){fail(e,box,!!c)}
+}
+
+/* ---------- helpers ---------- */
+function normTracks(j){
+  return arr(j&&j.recenttracks&&j.recenttracks.track).map(t=>({
+    name:t.name,artist:(t.artist&&(t.artist['#text']||t.artist.name))||'',album:(t.album&&t.album['#text'])||'',
+    img:imgUrl(t.image,'medium'),big:imgUrl(t.image,'extralarge'),url:t.url||'',
+    now:!!(t['@attr']&&t['@attr'].nowplaying),uts:t.date?+t.date.uts:0
+  }));
+}
+function ago(uts,short){
+  const s=Math.max(0,Math.floor(Date.now()/1000)-uts);
+  if(s<60)return short?'now':'just now';
+  if(s<3600)return Math.floor(s/60)+(short?'m':' min ago');
+  if(s<86400)return Math.floor(s/3600)+(short?'h':' h ago');
+  const d=new Date(uts*1000);
+  return short?d.toLocaleDateString(undefined,{weekday:'short'}):d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+}
+const eqHtml='<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>';
+const tid=t=>t?(t.now?'now':t.uts)+'|'+t.name+'|'+t.artist:'';
+
+/* ---------- Now tab ---------- */
+const stats={plays:null,artists:null,today:null};
+let nowList=[],plays=new Map();
+function renderStats(){
+  const c=(v,l)=>`<div class="card stat"><b>${v==null?'–':fmt(v)}</b><small>${l}</small></div>`;
+  $('stats').innerHTML=c(stats.plays,'Scrobbles')+c(stats.today,'Today')+c(stats.artists,'Artists');
+}
+function renderNow(list){
+  nowList=list;
+  const t=list[0],box=$('nowCard');
+  if(!t){box.innerHTML='<div class="empty" style="width:100%;color:var(--nowmute)">No scrobbles yet.</div>';$('latest').innerHTML='';return}
+  const k=t.artist+'|'+t.name,n=plays.get(k);
+  box.innerHTML=`${art(t.big||t.img,t.album||t.name,'lg')}
+    <div class="tx"><div class="lbl">${t.now?eqHtml+' Now playing':'Last played · '+esc(ago(t.uts))}</div>
+    <h1>${esc(t.name)}</h1><div class="ar">${esc(t.artist)}</div>${t.album?`<div class="al">${esc(t.album)}</div>`:''}
+    <span class="chip" id="nowPlays" ${n==null?'hidden':''}>${n==null?'':playsText(n,t)}</span></div>`;
+  if(n==null)loadPlays(t);
+  $('latest').innerHTML=list.slice(1).map(rowHtml).join('')||'<li class="empty">Nothing else yet.</li>';
+}
+const playsText=(n,t)=>n===0?'New to you':fmt(n)+(n===1?' play':' plays')+' by you';
+async function loadPlays(t){
+  const k=t.artist+'|'+t.name;
+  try{
+    const j=await api('track.getinfo',{artist:t.artist,track:t.name,username:USER,autocorrect:1});
+    const n=+(j.track&&j.track.userplaycount);
+    if(isNaN(n))return;
+    plays.set(k,n);
+    const el=$('nowPlays');
+    if(el&&nowList[0]&&nowList[0].artist+'|'+nowList[0].name===k){el.textContent=playsText(n,t);el.hidden=false}
+  }catch(e){}
+}
+function rowHtml(t){
+  const inner=`${art(t.img,t.album||t.name,'sm')}<div class="m"><b>${esc(t.name)}</b><small>${esc(t.artist)}${t.album?' · '+esc(t.album):''}</small></div><div class="r">${t.now?eqHtml:esc(ago(t.uts,true))}</div>`;
+  return t.url?`<li><a href="${esc(t.url)}" target="_blank" rel="noopener">${inner}</a></li>`:`<li><div class="row">${inner}</div></li>`;
+}
+async function loadToday(){
+  try{
+    const from=Math.floor(new Date().setHours(0,0,0,0)/1000);
+    const j=await api('user.getrecenttracks',{user:USER,limit:1,from});
+    stats.today=+((j.recenttracks['@attr']||{}).total)||0;cset('today',{v:stats.today,d:from});renderStats();
+  }catch(e){}
+}
+async function loadInfo(){
+  try{
+    const j=await api('user.getinfo',{user:USER});
+    stats.plays=+j.user.playcount;stats.artists=+j.user.artist_count;
+    cset('info',{plays:stats.plays,artists:stats.artists});renderStats();
+  }catch(e){}
+}
+function loadNow(){
+  const info=cget('info');if(info){stats.plays=info.plays;stats.artists=info.artists}
+  const td=cget('today');if(td&&td.d===Math.floor(new Date().setHours(0,0,0,0)/1000))stats.today=td.v;
+  renderStats();
+  swr('recent10',()=>api('user.getrecenttracks',{user:USER,limit:11}).then(normTracks),renderNow,$('latest'));
+  loadInfo();loadToday();
+}
+
+/* ---------- polling: quick while music plays, slower when idle ---------- */
+let lastActive=Date.now(),pollT=null;
+const pollDelay=()=>{const i=Date.now()-lastActive;return i<6e5?20000:i<36e5?60000:120000};
+async function pollNow(){
+  if(!KEY||document.hidden||!navigator.onLine)return;
+  try{
+    const list=await api('user.getrecenttracks',{user:USER,limit:11}).then(normTracks);
+    const changed=tid(list[0])!==tid(nowList[0]);
+    if(list[0]&&list[0].now)lastActive=Date.now();
+    if(changed){lastActive=Date.now();cset('recent10',list);renderNow(list);loadInfo();loadToday();recLoaded=false}
+    banner('');
+  }catch(e){}
+}
+function schedule(){clearTimeout(pollT);pollT=setTimeout(async()=>{await pollNow();schedule()},pollDelay())}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastActive=Math.max(lastActive,Date.now()-5*6e4);pollNow();schedule()}});
+
+/* ---------- Top tab ---------- */
+const PERIODS=[['7day','7 days'],['1month','1 month'],['3month','3 months'],['6month','6 months'],['12month','12 months'],['overall','All time']];
+let topKind=LS.get('m_kind','artists'),topPer=LS.get('m_per','1month');
+if(!['artists','albums','tracks'].includes(topKind))topKind='artists';
+if(!PERIODS.some(p=>p[0]===topPer))topPer='1month';
+function drawControls(){
+  document.querySelectorAll('#kindSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===topKind));
+  $('perChips').innerHTML=PERIODS.map(p=>`<button data-p="${p[0]}" aria-pressed="${p[0]===topPer}">${p[1]}</button>`).join('');
+}
+function normTop(j,kind){
+  const root=j&&j['top'+kind];const items=arr(root&&root[kind.slice(0,-1)]);
+  return items.map(x=>({name:x.name,sub:kind==='artists'?'':(x.artist&&x.artist.name)||'',plays:+x.playcount||0,url:x.url||'',img:kind==='albums'?imgUrl(x.image,'large'):''}));
+}
+function renderTop(list){
+  const box=$('topList');
+  if(!list.length){box.innerHTML='<li class="empty">Nothing in this period.</li>';return}
+  const mx=Math.max(1,list[0].plays);
+  box.innerHTML=list.map((x,i)=>{
+    const lead=topKind==='albums'?art(x.img,x.name,'md'):topKind==='artists'?art('',x.name,'md rd'):'';
+    const inner=`<span class="rk">${i+1}</span>${lead}<div class="m"><b>${esc(x.name)}</b>${x.sub?`<small>${esc(x.sub)}</small>`:''}<div class="bar"><i style="width:${Math.max(3,x.plays/mx*100).toFixed(1)}%"></i></div></div><div class="r">${fmt(x.plays)}</div>`;
+    return x.url?`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${inner}</a></li>`:`<li><div class="row">${inner}</div></li>`;
+  }).join('');
+}
+let topSeq=0;
+function loadTop(){
+  drawControls();
+  const kind=topKind,per=topPer,seq=++topSeq,key='top_'+kind+'_'+per;
+  swr(key,()=>api('user.gettop'+kind,{user:USER,period:per,limit:30}).then(j=>normTop(j,kind)),(v)=>{if(seq===topSeq)renderTop(v)},$('topList'));
+}
+$('kindSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;topKind=b.dataset.k;LS.set('m_kind',topKind);loadTop()});
+$('perChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;topPer=b.dataset.p;LS.set('m_per',topPer);loadTop()});
+
+/* ---------- Recent tab ---------- */
+let recPage=1,recPages=1,recList=[],recLoaded=false;
+function renderRecent(){
+  const box=$('recentBox');
+  if(!recList.length){box.innerHTML='<div class="card"><div class="empty">No scrobbles yet.</div></div>';return}
+  let html='',cur='',open=false;
+  const today=new Date().toDateString(),yest=new Date(Date.now()-864e5).toDateString();
+  for(const t of recList){
+    const d=t.now?'Now':new Date(t.uts*1000).toDateString();
+    if(d!==cur){
+      if(open)html+='</ul></div>';
+      cur=d;open=true;
+      const lbl=t.now?'Now playing':d===today?'Today':d===yest?'Yesterday':new Date(t.uts*1000).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+      html+=`<div class="day">${esc(lbl)}</div><div class="card"><ul class="list">`;
+    }
+    html+=rowHtml(t);
+  }
+  if(open)html+='</ul></div>';
+  box.innerHTML=html;
+  $('moreBtn').hidden=recPage>=recPages;
+}
+function loadRecent(){
+  recPage=1;
+  swr('recent50',()=>api('user.getrecenttracks',{user:USER,limit:50,page:1}).then(j=>({t:normTracks(j),p:+((j.recenttracks['@attr']||{}).totalPages)||1})),
+    v=>{recList=v.t;recPages=v.p;recLoaded=true;renderRecent()},$('recentBox'));
+}
+$('moreBtn').onclick=async()=>{
+  const b=$('moreBtn');b.disabled=true;b.textContent='Loading…';
+  try{
+    const j=await api('user.getrecenttracks',{user:USER,limit:50,page:recPage+1});
+    recPage++;recPages=+((j.recenttracks['@attr']||{}).totalPages)||recPages;
+    const seen=new Set(recList.map(tid));recList=recList.concat(normTracks(j).filter(t=>!t.now&&!seen.has(tid(t))));
+    renderRecent();
+  }catch(e){fail(e,null,true)}
+  b.disabled=false;b.textContent='Load more';
+};
+
+/* ---------- tabs ---------- */
+function showTab(n,quiet){
+  ['now','top','recent'].forEach(k=>{$('p-'+k).hidden=k!==n;$('t-'+k).setAttribute('aria-selected',k===n)});
+  LS.set('m_tab',n);
+  if(!KEY)return;
+  if(n==='top')loadTop();
+  if(n==='recent'&&!recLoaded)loadRecent();
+  if(!quiet)window.scrollTo(0,0);
+}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)showTab(b.dataset.tab)});
+
+/* ---------- settings ---------- */
+let sheetOpener=null;
+function openSheet(needKey){
+  $('inUser').value=USER;$('inKey').value=KEY;$('inTheme').value=LS.get('m_theme','system');$('msg').textContent='';
+  $('shIntro').textContent=needKey?'Add your Last.fm API key to get started. It is saved on this phone only.':'Your Last.fm username and API key are saved on this phone only.';
+  sheetOpener=document.activeElement;
+  $('sheetBack').hidden=false;
+  (needKey?$('inKey'):$('inUser')).focus();
+}
+function closeSheet(){$('sheetBack').hidden=true;if(sheetOpener&&sheetOpener.focus)sheetOpener.focus()}
+$('setBtn').onclick=()=>openSheet(!KEY);
+$('shClose').onclick=closeSheet;
+$('sheetBack').addEventListener('click',e=>{if(e.target===$('sheetBack'))closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheetBack').hidden)closeSheet()});
+$('sheet').addEventListener('submit',e=>{
+  e.preventDefault();
+  const u=$('inUser').value.trim(),k=$('inKey').value.trim();
+  if(!u||!/^[0-9a-f]{32}$/i.test(k)){$('msg').textContent=!u?'Enter your Last.fm username.':'The API key should be 32 letters and numbers.';return}
+  LS.set('lfm_user',u);LS.set('lfm_key',k);LS.set('m_theme',$('inTheme').value);
+  location.reload();
+});
+$('shClear').onclick=()=>{
+  try{Object.keys(localStorage).filter(k=>k.startsWith('m_')&&k!=='m_theme').forEach(k=>localStorage.removeItem(k))}catch(e){}
+  location.reload();
+};
+$('refBtn').onclick=async()=>{
+  if(!KEY){openSheet(true);return}
+  const b=$('refBtn');b.classList.add('spin');
+  recLoaded=false;plays.clear();
+  const cur=!$('p-top').hidden?'top':!$('p-recent').hidden?'recent':'now';
+  if(cur==='now'){lastActive=Date.now();await Promise.all([pollNow(),loadInfo(),loadToday()])}
+  else showTab(cur,true);
+  setTimeout(()=>b.classList.remove('spin'),600);
+};
+$('bannerBtn').onclick=()=>{banner('');$('refBtn').click()};
+addEventListener('online',()=>{banner('');pollNow()});
+addEventListener('offline',()=>banner('Offline. Showing saved data.'));
+
+/* ---------- start ---------- */
+$('who').textContent=USER;
+drawControls();
+renderStats();
+const startTab=LS.get('m_tab','now');
+showTab(['now','top','recent'].includes(startTab)?startTab:'now',true);
+if(KEY){loadNow();schedule()}else openSheet(true);
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

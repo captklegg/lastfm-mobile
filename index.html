@@ -75,6 +75,10 @@ h2{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
 .list .rk{width:24px;text-align:center;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums;flex:none}
 .list .bar{height:3px;border-radius:2px;background:var(--line);margin-top:5px;overflow:hidden}
 .list .bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.albums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.albums a{display:block;border-radius:12px;overflow:hidden;aspect-ratio:1/1}
+.albums .art{width:100%;height:100%;border-radius:12px;font-size:34px}
+.albums .empty{grid-column:1/-1}
 .day{margin:16px 2px 6px;font-size:13px;color:var(--mute);font-weight:600}
 .empty{padding:22px 16px;text-align:center;color:var(--mute)}
 .more{display:block;width:100%;margin:12px 0 0;min-height:48px;border:1px solid var(--line);background:var(--panel);border-radius:12px;font-weight:600}
@@ -122,8 +126,8 @@ nav button[aria-selected=true]{color:var(--acc)}
     <section id="p-now" aria-labelledby="t-now">
       <div class="card now" id="nowCard"><div class="empty" style="width:100%;color:var(--nowmute)">Loading…</div></div>
       <div class="stats" id="stats"></div>
-      <h2>Latest</h2>
-      <div class="card"><ul class="list" id="latest"></ul></div>
+      <h2>Recent albums</h2>
+      <div class="albums" id="albums"></div>
     </section>
 
     <section id="p-top" hidden aria-labelledby="t-top">
@@ -248,22 +252,33 @@ const tid=t=>t?(t.now?'now':t.uts)+'|'+t.name+'|'+t.artist:'';
 
 /* ---------- Now tab ---------- */
 const stats={plays:null,artists:null,today:null};
-let nowList=[],plays=new Map();
+let nowT=null,plays=new Map();
+const enc=x=>encodeURIComponent(x).replace(/%20/g,'+');
+function summarize(list){
+  const seen=new Set(),albums=[];
+  for(const t of list){
+    if(!t.album)continue;
+    const k=(t.artist+'|'+t.album).toLowerCase();if(seen.has(k))continue;seen.add(k);
+    albums.push({album:t.album,artist:t.artist,img:t.big||t.img});
+    if(albums.length===12)break;
+  }
+  return{t:list[0]||null,albums};
+}
+const fetchNow=()=>api('user.getrecenttracks',{user:USER,limit:200}).then(normTracks).then(summarize);
 function renderStats(){
   const c=(v,l)=>`<div class="card stat"><b>${v==null?'–':fmt(v)}</b><small>${l}</small></div>`;
   $('stats').innerHTML=c(stats.plays,'Scrobbles')+c(stats.today,'Today')+c(stats.artists,'Artists');
 }
-function renderNow(list){
-  nowList=list;
-  const t=list[0],box=$('nowCard');
-  if(!t){box.innerHTML='<div class="empty" style="width:100%;color:var(--nowmute)">No scrobbles yet.</div>';$('latest').innerHTML='';return}
+function renderNow(v){
+  const t=v.t,box=$('nowCard');nowT=t;
+  if(!t){box.innerHTML='<div class="empty" style="width:100%;color:var(--nowmute)">No scrobbles yet.</div>';$('albums').innerHTML='';return}
   const k=t.artist+'|'+t.name,n=plays.get(k);
   box.innerHTML=`${art(t.big||t.img,t.album||t.name,'lg')}
     <div class="tx"><div class="lbl">${t.now?eqHtml+' Now playing':'Last played · '+esc(ago(t.uts))}</div>
     <h1>${esc(t.name)}</h1><div class="ar">${esc(t.artist)}</div>${t.album?`<div class="al">${esc(t.album)}</div>`:''}
     <span class="chip" id="nowPlays" ${n==null?'hidden':''}>${n==null?'':playsText(n,t)}</span></div>`;
   if(n==null)loadPlays(t);
-  $('latest').innerHTML=list.slice(1).map(rowHtml).join('')||'<li class="empty">Nothing else yet.</li>';
+  $('albums').innerHTML=v.albums.map(a=>`<a href="https://www.last.fm/music/${enc(a.artist)}/${enc(a.album)}" target="_blank" rel="noopener" aria-label="${esc(a.album)} by ${esc(a.artist)}" title="${esc(a.album)} · ${esc(a.artist)}">${art(a.img,a.album,'')}</a>`).join('')||'<div class="empty">No albums yet.</div>';
 }
 const playsText=(n,t)=>n===0?'New to you':fmt(n)+(n===1?' play':' plays')+' by you';
 async function loadPlays(t){
@@ -274,7 +289,7 @@ async function loadPlays(t){
     if(isNaN(n))return;
     plays.set(k,n);
     const el=$('nowPlays');
-    if(el&&nowList[0]&&nowList[0].artist+'|'+nowList[0].name===k){el.textContent=playsText(n,t);el.hidden=false}
+    if(el&&nowT&&nowT.artist+'|'+nowT.name===k){el.textContent=playsText(n,t);el.hidden=false}
   }catch(e){}
 }
 function rowHtml(t){
@@ -299,7 +314,7 @@ function loadNow(){
   const info=cget('info');if(info){stats.plays=info.plays;stats.artists=info.artists}
   const td=cget('today');if(td&&td.d===Math.floor(new Date().setHours(0,0,0,0)/1000))stats.today=td.v;
   renderStats();
-  swr('recent10',()=>api('user.getrecenttracks',{user:USER,limit:11}).then(normTracks),renderNow,$('latest'));
+  swr('now2',fetchNow,renderNow,$('albums'));
   loadInfo();loadToday();
 }
 
@@ -309,10 +324,10 @@ const pollDelay=()=>{const i=Date.now()-lastActive;return i<6e5?20000:i<36e5?600
 async function pollNow(){
   if(!KEY||document.hidden||!navigator.onLine)return;
   try{
-    const list=await api('user.getrecenttracks',{user:USER,limit:11}).then(normTracks);
-    const changed=tid(list[0])!==tid(nowList[0]);
-    if(list[0]&&list[0].now)lastActive=Date.now();
-    if(changed){lastActive=Date.now();cset('recent10',list);renderNow(list);loadInfo();loadToday();recLoaded=false}
+    const head=await api('user.getrecenttracks',{user:USER,limit:1}).then(normTracks);
+    const changed=tid(head[0])!==tid(nowT);
+    if(head[0]&&head[0].now)lastActive=Date.now();
+    if(changed){lastActive=Date.now();const v=await fetchNow();cset('now2',v);renderNow(v);loadInfo();loadToday();recLoaded=false}
     banner('');
   }catch(e){}
 }
